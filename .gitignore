@@ -1,0 +1,21 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# notebooks
+.ipynb_checkpoints/
+
+# linters / typecheckers
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# pipeline artifacts (curated subset committed at project end)
+visualizations/
+data/raw/
+data/generated/
