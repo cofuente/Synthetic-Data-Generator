@@ -13,6 +13,7 @@ import json
 import random
 import sys
 import time
+import traceback
 import uuid
 from datetime import UTC, datetime
 from typing import IO, Any, Literal
@@ -100,10 +101,10 @@ def write_data_line(f: IO[str], trace: Trace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _extract_token_usage(raw_response: Any) -> dict[str, int] | None:
-    """Try to extract token usage from the Instructor/Groq response."""
+def _extract_token_usage(completion: Any) -> dict[str, int] | None:
+    """Extract token usage from the raw completion object."""
     try:
-        usage = raw_response._raw_response.usage
+        usage = completion.usage
         return {
             "prompt_tokens": usage.prompt_tokens,
             "completion_tokens": usage.completion_tokens,
@@ -140,15 +141,15 @@ def generate_item(
 
     for attempt in range(API_RETRY_ATTEMPTS):
         try:
-            response = client.chat.completions.create(
+            item, completion = client.chat.completions.create_with_completion(
                 model=model,
                 messages=messages,
                 response_model=QAItem,
                 temperature=temperature,
                 max_retries=schema_retries,
             )
-            token_usage = _extract_token_usage(response)
-            return response, token_usage, None
+            token_usage = _extract_token_usage(completion)
+            return item, token_usage, None
 
         except InstructorRetryException as e:
             # Schema validation exhausted — content problem, not retryable
@@ -177,8 +178,9 @@ def generate_item(
             time.sleep(wait)
 
         except Exception as e:
-            # Unexpected error — do not retry
-            return None, None, f"{type(e).__name__}: {e}"
+            # Unexpected error — do not retry, log full traceback
+            tb = traceback.format_exc()
+            return None, None, f"{type(e).__name__}: {e}\n{tb}"
 
     return None, None, last_error
 
@@ -244,8 +246,8 @@ def run_generation(
 
     try:
         with (
-            open(data_file_path, "a") as data_f,
-            open(log_file_path, "a") as log_f,
+            open(data_file_path, "a", encoding="utf-8") as data_f,
+            open(log_file_path, "a", encoding="utf-8") as log_f,
         ):
             for cat_idx, category in enumerate(CATEGORIES):
                 print(f"  [{cat_idx + 1}/{len(CATEGORIES)}] {category}")
@@ -267,7 +269,7 @@ def run_generation(
                         trace = Trace(
                             trace_id=trace_id,
                             run_id=run_id,
-                            category=category,  # type: ignore[arg-type]
+                            category=category,
                             prompt_variant=prompt_variant,
                             model=model,
                             timestamp=timestamp,
@@ -281,7 +283,7 @@ def run_generation(
                         failure = GenerationFailure(
                             trace_id=trace_id,
                             run_id=run_id,
-                            category=category,  # type: ignore[arg-type]
+                            category=category,
                             prompt_variant=prompt_variant,
                             model=model,
                             timestamp=timestamp,
