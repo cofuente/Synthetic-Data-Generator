@@ -12,6 +12,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+pytest-of-*/
 
 # pipeline artifacts (curated subset committed at project end)
 visualizations/
