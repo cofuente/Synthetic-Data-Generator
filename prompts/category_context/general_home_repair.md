@@ -1,0 +1,1 @@
+General Home Repair covers drywall patching, door and window adjustments, flooring repairs, and basic carpentry. These are common maintenance tasks that most homeowners encounter. Focus on repairs that require only standard hand tools and materials available at any hardware store.

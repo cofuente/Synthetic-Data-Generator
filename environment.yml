@@ -17,6 +17,7 @@ dependencies:
       # design-decision deps
       - rapidfuzz>=3.9
       - python-dotenv>=1.0
+      - pyyaml>=6.0
 
       # data + math
       - numpy>=1.26
@@ -32,3 +33,4 @@ dependencies:
       - black>=24.4
       - ruff>=0.4
       - mypy>=1.10
+      - pytest>=8.2

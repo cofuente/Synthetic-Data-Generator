@@ -1,0 +1,1 @@
+Appliance Repair covers refrigerators, washing machines, dryers, dishwashers, and ovens. Focus on problems a homeowner can diagnose and fix without specialized training or professional-grade tools. Common issues include clogged filters, worn seals, burned-out bulbs, unusual noises, and drainage problems.

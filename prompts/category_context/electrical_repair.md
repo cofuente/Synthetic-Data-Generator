@@ -1,0 +1,1 @@
+Electrical Repair covers outlet replacement, switch repair, and light fixture installation — safe homeowner-level work only. All tasks must start with turning off the circuit breaker and verifying power is off. If a repair involves the breaker panel itself, gas lines, or anything beyond basic wiring, the answer should direct the homeowner to call a licensed electrician.

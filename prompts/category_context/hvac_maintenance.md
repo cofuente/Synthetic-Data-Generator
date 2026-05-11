@@ -1,0 +1,1 @@
+HVAC Maintenance covers air filter changes, thermostat troubleshooting, vent cleaning, and basic system diagnostics. Focus on maintenance tasks a homeowner can safely perform without refrigerant handling or electrical panel work. If the issue requires accessing refrigerant lines or the compressor, the answer should recommend calling an HVAC technician.
