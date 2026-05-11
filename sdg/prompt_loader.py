@@ -19,7 +19,7 @@ def load_prompt(path: Path) -> tuple[dict[str, Any], str]:
     if not path.is_file():
         raise FileNotFoundError(f"Prompt file not found: {path}")
 
-    content = path.read_text().strip()
+    content = path.read_text(encoding="utf-8").strip()
 
     if not content.startswith("---"):
         return {}, content
@@ -43,5 +43,5 @@ def load_category_contexts(context_dir: Path) -> dict[str, str]:
                 f"Missing category context file: {path}\n"
                 f"Expected one .md file per category in {context_dir}/"
             )
-        contexts[category] = path.read_text().strip()
+        contexts[category] = path.read_text(encoding="utf-8").strip()
     return contexts

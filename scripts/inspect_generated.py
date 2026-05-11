@@ -8,9 +8,16 @@ from pathlib import Path
 
 
 def inspect(path: Path) -> None:
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f):
             r = json.loads(line)
+            if "item" not in r:
+                # Skip failure records (e.g., from log files)
+                tid = r.get("trace_id", "unknown")
+                print(f"--- Item {i + 1}: [FAILED] {tid} ---")
+                print(f"  Error: {r.get('error', 'unknown')}")
+                print()
+                continue
             item = r["item"]
             print(f"--- Item {i + 1}: {r['category']} ---")
             print(f"Q: {item['question']}")
