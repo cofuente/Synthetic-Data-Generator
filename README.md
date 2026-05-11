@@ -39,7 +39,8 @@ The file is gitignored. Loaded into Python via `python-dotenv`'s `load_dotenv()`
 
 ```bash
 conda activate sdg
-jupyter lab    # or run a pipeline script directly
+python -m sdg.generator --variant baseline_v1    # run a pipeline step
+jupyter lab                                       # optional: notebook exploration
 ```
 
 ### Adding a package
@@ -60,6 +61,29 @@ python -m ipykernel install --user --name sdg --display-name "Python (SDG)"
 pre-commit install
 ```
 
+## Repo Structure
+
+```
+sdg/                    Python package — pipeline modules
+  config.py             env loading, paths, generation defaults
+  generator.py          Step 1 — Groq + Instructor generation loop
+  prompt_loader.py      YAML frontmatter parser, category context loader
+  schemas/              Pydantic models shared across all steps
+    qa.py               Category type, QAItem (7-field content model)
+    labels.py           LabelBase, HumanLabel, JudgeLabel (6-dim pass/fail)
+    trace.py            GateResult, Trace (per-item record across Steps 1-4)
+
+prompts/                Prompt templates (markdown with YAML frontmatter)
+  generator/            One file per generator prompt variant
+  category_context/     One file per repair category (5 total)
+
+scripts/                Standalone utility scripts
+tests/                  pytest test suite mirroring sdg/ structure
+data/                   Pipeline output (gitignored except curated samples)
+logs/                   Per-step JSONL logs (gitignored)
+notebooks/              Jupyter notebooks for exploration (to be added as needed)
+```
+
 ## Architecture (high level)
 
 Six-step pipeline (full details in `ProjectInstructions.md`):
@@ -70,3 +94,38 @@ Six-step pipeline (full details in `ProjectInstructions.md`):
 4. **LLM-as-Judge** — independent OpenRouter-served judge scores the same six dimensions
 5. **Analysis & visualization** — segment-level metrics + heatmap + agreement charts
 6. **Iteration** — Phase A calibrates the judge to ≥80% human agreement, then Phase B corrects the generation prompt for the worst segment × worst dimension and re-runs
+
+## Code Quality
+
+Pre-commit hooks run automatically on every `git commit`. If a hook fails, the commit is blocked until the issue is fixed. Configuration lives in `.pre-commit-config.yaml` and `pyproject.toml`.
+
+### Formatters and linters
+
+| Tool | What it does | Config |
+|------|-------------|--------|
+| [**Black**](https://black.readthedocs.io/) | Auto-formats Python code (opinionated, deterministic) | `pyproject.toml` `[tool.black]` |
+| [**Ruff**](https://docs.astral.sh/ruff/) | Fast Python linter + import sorter | `pyproject.toml` `[tool.ruff]` |
+| [**mypy**](https://mypy.readthedocs.io/) | Static type checker (strict mode) | `pyproject.toml` `[tool.mypy]` |
+
+### Key conventions enforced by Ruff
+
+Ruff is configured to enforce these [rule sets](https://docs.astral.sh/ruff/rules/):
+
+- **E / W** — pycodestyle errors and warnings, including **E501: line length ≤ 100 characters**
+- **F** — pyflakes (unused imports, undefined names)
+- **I** — isort-compatible import ordering
+- **N** — PEP 8 naming conventions
+- **UP** — pyupgrade (use modern Python syntax)
+- **B** — flake8-bugbear (common pitfalls)
+- **SIM** — flake8-simplify (simplifiable code patterns)
+
+The `--fix` flag in the pre-commit hook auto-fixes what it can (e.g., import sorting, unused imports). Issues like line-too-long (E501) require a manual fix — Ruff won't break your lines for you.
+
+### Running checks manually
+
+```bash
+black sdg/ tests/ scripts/       # auto-format
+ruff check sdg/ tests/ scripts/  # lint (add --fix to auto-fix)
+mypy sdg/ tests/                 # type-check
+pytest tests/ -v                 # test suite
+```
