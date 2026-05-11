@@ -18,3 +18,4 @@ pytest-of-*/
 visualizations/
 data/raw/
 data/generated/
+logs/
