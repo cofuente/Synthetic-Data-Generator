@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +14,7 @@ Category = Literal[
     "plumbing_repair",
 ]
 
-CATEGORIES: list[str] = list(Category.__args__)  # type: ignore[attr-defined]
+CATEGORIES: tuple[Category, ...] = get_args(Category)
 
 
 class QAItem(BaseModel):
