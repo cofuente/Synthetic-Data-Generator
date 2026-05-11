@@ -24,6 +24,7 @@ Create your `.env` at the repo root with two required keys:
 ```
 GROQ_API_KEY=...        # required — generator
 OPENROUTER_API_KEY=...  # required — judge + dedup embeddings
+HF_TOKEN=...            # optional — can be used to source dataset `dipenbhuva/home-diy-repair-qa`
 ```
 
 Lock it down:
