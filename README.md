@@ -19,12 +19,13 @@ pre-commit install
 
 ### Secrets
 
-Create your `.env` at the repo root with two required keys:
+Create your `.env` at the repo root:
 
 ```
-GROQ_API_KEY=...        # required — generator
-OPENROUTER_API_KEY=...  # required — judge + dedup embeddings
-HF_TOKEN=...            # optional — can be used to source dataset `dipenbhuva/home-diy-repair-qa`
+GROQ_API_KEY=...        # required — generator (Step 1)
+OPENROUTER_API_KEY=...  # required — judge + dedup embeddings (Steps 2, 4)
+WANDB_API_KEY=...       # required — Weave tracing (all steps)
+HF_TOKEN=...            # optional — can be used to source dataset dipenbhuva/home-diy-repair-qa
 ```
 
 Lock it down:
@@ -94,6 +95,15 @@ Six-step pipeline (full details in `ProjectInstructions.md`):
 4. **LLM-as-Judge** — independent OpenRouter-served judge scores the same six dimensions
 5. **Analysis & visualization** — segment-level metrics + heatmap + agreement charts
 6. **Iteration** — Phase A calibrates the judge to ≥80% human agreement, then Phase B corrects the generation prompt for the worst segment × worst dimension and re-runs
+
+## Tracing
+
+Pipeline runs are traced with [W&B Weave](https://wandb.ai/site/weave/), which auto-instruments Groq and Instructor calls. Each pipeline run produces a nested trace tree visible in the Weave dashboard showing:
+
+- **LLM calls** — model, input messages, structured Pydantic output, token counts, latency
+- **Pipeline functions** — `run_generation`, `generate_item`, and future step functions decorated with `@weave.op`
+
+Tracing activates automatically when `WANDB_API_KEY` is set in `.env`. If the key is absent, the pipeline runs normally without tracing.
 
 ## Code Quality
 
