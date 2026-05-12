@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import IO, Any, Literal
 
 import instructor
+import weave
 from groq import APIConnectionError, APITimeoutError, Groq, RateLimitError
 from instructor.core import InstructorRetryException
 from pydantic import BaseModel
@@ -33,6 +34,8 @@ from sdg.config import (
     LOG_DIR,
     PROMPTS_DIR,
     REQUEST_DELAY,
+    WANDB_API_KEY,
+    WEAVE_PROJECT,
 )
 from sdg.prompt_loader import load_category_contexts, load_prompt
 from sdg.schemas import CATEGORIES, Category, QAItem, Trace
@@ -113,6 +116,7 @@ def _extract_token_usage(completion: Any) -> dict[str, int] | None:
         return None
 
 
+@weave.op
 def generate_item(
     client: Any,
     *,
@@ -190,6 +194,7 @@ def generate_item(
 # ---------------------------------------------------------------------------
 
 
+@weave.op
 def run_generation(
     variant: str = "baseline_v1",
     items_per_category: int = DEFAULT_ITEMS_PER_CATEGORY,
@@ -331,6 +336,9 @@ def main() -> None:
         help="Number of items to generate per category",
     )
     args = parser.parse_args()
+
+    if WANDB_API_KEY:
+        weave.init(WEAVE_PROJECT)
 
     run_generation(variant=args.variant, items_per_category=args.per_category)
 
