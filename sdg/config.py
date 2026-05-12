@@ -12,6 +12,10 @@ load_dotenv()
 # API keys (empty string default — generator checks and exits with clear error)
 GROQ_API_KEY: str = os.environ.get("GROQ_API_KEY", "")
 OPENROUTER_API_KEY: str = os.environ.get("OPENROUTER_API_KEY", "")
+WANDB_API_KEY: str = os.environ.get("WANDB_API_KEY", "")
+
+# Weave tracing project name (https://wandb.ai/site/weave/)
+WEAVE_PROJECT: str = "synthetic-data-generator"
 
 # Paths
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
