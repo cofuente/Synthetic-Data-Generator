@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from sdg.schemas.labels import HumanLabel, JudgeLabel
 from sdg.schemas.qa import QAItem
-from sdg.schemas.trace import GateResult, Trace
+from sdg.schemas.trace import GateReport, GateResult, Trace
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -167,3 +167,113 @@ def test_trace_model_dump_json_mode() -> None:
     data = trace.model_dump(mode="json")
     assert isinstance(data["timestamp"], str)
     assert "2026-05-11" in data["timestamp"]
+
+
+# ── GateReport ──────────────────────────────────────────────────────────────
+
+
+def test_gate_report_construction() -> None:
+    report = GateReport(
+        run_id="run_20260511_120000_a3f1",
+        prompt_variant="baseline_v1",
+        model="llama-3.3-70b-versatile",
+        input_file="baseline_v1_run_20260511_120000_a3f1.jsonl",
+        timestamp=_ts(),
+        total_items=60,
+        passed_items=52,
+        failed_items=6,
+        duplicates_removed=2,
+        skipped_already_gated=0,
+        per_check_drop_counts={"D2:safety_info_too_short": 3, "D6:generic_tip_phrase": 3},
+        per_category_counts={"appliance_repair": 11, "plumbing_repair": 10},
+        distribution_pass=True,
+        gate_pass=True,
+    )
+    assert report.passed_items == 52
+    assert report.distribution_pass is True
+
+
+def test_gate_report_pass_rate() -> None:
+    report = GateReport(
+        run_id="run_1",
+        prompt_variant="baseline_v1",
+        model="llama-3.3-70b-versatile",
+        input_file="test.jsonl",
+        timestamp=_ts(),
+        total_items=100,
+        passed_items=85,
+        failed_items=10,
+        duplicates_removed=5,
+        skipped_already_gated=0,
+        per_check_drop_counts={},
+        per_category_counts={},
+        distribution_pass=True,
+        gate_pass=True,
+    )
+    assert report.pass_rate == 0.85
+
+
+def test_gate_report_pass_rate_zero_items() -> None:
+    report = GateReport(
+        run_id="run_1",
+        prompt_variant="baseline_v1",
+        model="llama-3.3-70b-versatile",
+        input_file="test.jsonl",
+        timestamp=_ts(),
+        total_items=0,
+        passed_items=0,
+        failed_items=0,
+        duplicates_removed=0,
+        skipped_already_gated=0,
+        per_check_drop_counts={},
+        per_category_counts={},
+        distribution_pass=False,
+        gate_pass=False,
+    )
+    assert report.pass_rate == 0.0
+
+
+def test_gate_report_exit_code() -> None:
+    passing = GateReport(
+        run_id="run_1",
+        prompt_variant="baseline_v1",
+        model="llama-3.3-70b-versatile",
+        input_file="test.jsonl",
+        timestamp=_ts(),
+        total_items=60,
+        passed_items=55,
+        failed_items=5,
+        duplicates_removed=0,
+        skipped_already_gated=0,
+        per_check_drop_counts={},
+        per_category_counts={},
+        distribution_pass=True,
+        gate_pass=True,
+    )
+    assert passing.exit_code == 0
+
+    failing = passing.model_copy(update={"gate_pass": False})
+    assert failing.exit_code == 1
+
+
+def test_gate_report_json_roundtrip() -> None:
+    report = GateReport(
+        run_id="run_1",
+        prompt_variant="baseline_v1",
+        model="llama-3.3-70b-versatile",
+        input_file="test.jsonl",
+        timestamp=_ts(),
+        total_items=60,
+        passed_items=52,
+        failed_items=6,
+        duplicates_removed=2,
+        skipped_already_gated=0,
+        per_check_drop_counts={"D2:safety_info_too_short": 3},
+        per_category_counts={"appliance_repair": 11},
+        distribution_pass=True,
+        gate_pass=True,
+    )
+    json_str = report.model_dump_json()
+    rebuilt = GateReport.model_validate_json(json_str)
+    assert rebuilt.pass_rate == report.pass_rate
+    assert rebuilt.exit_code == 0

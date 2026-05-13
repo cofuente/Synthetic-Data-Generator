@@ -19,12 +19,13 @@ pre-commit install
 
 ### Secrets
 
-Create your `.env` at the repo root with two required keys:
+Create your `.env` at the repo root:
 
 ```
-GROQ_API_KEY=...        # required — generator
-OPENROUTER_API_KEY=...  # required — judge + dedup embeddings
-HF_TOKEN=...            # optional — can be used to source dataset `dipenbhuva/home-diy-repair-qa`
+GROQ_API_KEY=...        # required — generator (Step 1)
+OPENROUTER_API_KEY=...  # required — judge + dedup embeddings (Steps 2, 4)
+WANDB_API_KEY=...       # required — Weave tracing (all steps)
+HF_TOKEN=...            # optional — can be used to source dataset dipenbhuva/home-diy-repair-qa
 ```
 
 Lock it down:
@@ -39,8 +40,11 @@ The file is gitignored. Loaded into Python via `python-dotenv`'s `load_dotenv()`
 
 ```bash
 conda activate sdg
-python -m sdg.generator --variant baseline_v1    # run a pipeline step
-jupyter lab                                       # optional: notebook exploration
+python -m sdg.generator --variant baseline_v1                     # Step 1: generate
+python -m sdg.quality_gate                                        # Step 2: quality gate
+python -m sdg.quality_gate --input data/generated/x.jsonl         # explicit input
+python -m sdg.quality_gate --dry-run                              # check only, no output
+jupyter lab                                                       # optional: notebooks
 ```
 
 ### Adding a package
@@ -67,11 +71,12 @@ pre-commit install
 sdg/                    Python package — pipeline modules
   config.py             env loading, paths, generation defaults
   generator.py          Step 1 — Groq + Instructor generation loop
+  quality_gate.py       Step 2 — per-item checks, dedup, distribution gate
   prompt_loader.py      YAML frontmatter parser, category context loader
   schemas/              Pydantic models shared across all steps
     qa.py               Category type, QAItem (7-field content model)
     labels.py           LabelBase, HumanLabel, JudgeLabel (6-dim pass/fail)
-    trace.py            GateResult, Trace (per-item record across Steps 1-4)
+    trace.py            GateResult, GateReport, Trace (per-item record across Steps 1-4)
 
 prompts/                Prompt templates (markdown with YAML frontmatter)
   generator/            One file per generator prompt variant
@@ -94,6 +99,15 @@ Six-step pipeline (full details in `ProjectInstructions.md`):
 4. **LLM-as-Judge** — independent OpenRouter-served judge scores the same six dimensions
 5. **Analysis & visualization** — segment-level metrics + heatmap + agreement charts
 6. **Iteration** — Phase A calibrates the judge to ≥80% human agreement, then Phase B corrects the generation prompt for the worst segment × worst dimension and re-runs
+
+## Tracing
+
+Pipeline runs are traced with [W&B Weave](https://wandb.ai/site/weave/), which auto-instruments Groq and Instructor calls. Each pipeline run produces a nested trace tree visible in the Weave dashboard showing:
+
+- **LLM calls** — model, input messages, structured Pydantic output, token counts, latency
+- **Pipeline functions** — `run_generation`, `generate_item`, and future step functions decorated with `@weave.op`
+
+Tracing activates automatically when `WANDB_API_KEY` is set in `.env`. If the key is absent, the pipeline runs normally without tracing.
 
 ## Code Quality
 

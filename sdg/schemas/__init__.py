@@ -2,7 +2,7 @@
 
 from sdg.schemas.labels import HumanLabel, JudgeLabel, LabelBase
 from sdg.schemas.qa import CATEGORIES, Category, QAItem
-from sdg.schemas.trace import GateResult, Trace
+from sdg.schemas.trace import GateReport, GateResult, Trace
 
 __all__ = [
     "CATEGORIES",
@@ -11,6 +11,7 @@ __all__ = [
     "LabelBase",
     "HumanLabel",
     "JudgeLabel",
+    "GateReport",
     "GateResult",
     "Trace",
 ]
