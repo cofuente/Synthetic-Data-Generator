@@ -338,7 +338,10 @@ def main() -> None:
     args = parser.parse_args()
 
     if WANDB_API_KEY:
-        weave.init(WEAVE_PROJECT)
+        try:
+            weave.init(WEAVE_PROJECT)
+        except Exception as e:
+            print(f"  Weave tracing disabled: {e}")
 
     run_generation(variant=args.variant, items_per_category=args.per_category)
 

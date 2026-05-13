@@ -15,7 +15,7 @@ OPENROUTER_API_KEY: str = os.environ.get("OPENROUTER_API_KEY", "")
 WANDB_API_KEY: str = os.environ.get("WANDB_API_KEY", "")
 
 # Weave tracing project name (https://wandb.ai/site/weave/)
-WEAVE_PROJECT: str = "synthetic-data-generator"
+WEAVE_PROJECT: str = "cofuente/synthetic-data-generator"
 
 # Paths
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
@@ -29,3 +29,6 @@ DEFAULT_ITEMS_PER_CATEGORY: int = 12  # 60 total; buffer for Step 2 filtering
 REQUEST_DELAY: float = 0.5  # seconds between API calls
 API_RETRY_ATTEMPTS: int = 3  # API-level retries (rate limits, network)
 API_RETRY_BASE_DELAY: float = 2.0  # seconds; doubles on each retry
+
+# Quality gate defaults
+DISTRIBUTION_FLOOR: float = 0.18  # 18% minimum per category

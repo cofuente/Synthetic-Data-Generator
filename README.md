@@ -40,8 +40,11 @@ The file is gitignored. Loaded into Python via `python-dotenv`'s `load_dotenv()`
 
 ```bash
 conda activate sdg
-python -m sdg.generator --variant baseline_v1    # run a pipeline step
-jupyter lab                                       # optional: notebook exploration
+python -m sdg.generator --variant baseline_v1                     # Step 1: generate
+python -m sdg.quality_gate                                        # Step 2: quality gate
+python -m sdg.quality_gate --input data/generated/x.jsonl         # explicit input
+python -m sdg.quality_gate --dry-run                              # check only, no output
+jupyter lab                                                       # optional: notebooks
 ```
 
 ### Adding a package
@@ -68,11 +71,12 @@ pre-commit install
 sdg/                    Python package — pipeline modules
   config.py             env loading, paths, generation defaults
   generator.py          Step 1 — Groq + Instructor generation loop
+  quality_gate.py       Step 2 — per-item checks, dedup, distribution gate
   prompt_loader.py      YAML frontmatter parser, category context loader
   schemas/              Pydantic models shared across all steps
     qa.py               Category type, QAItem (7-field content model)
     labels.py           LabelBase, HumanLabel, JudgeLabel (6-dim pass/fail)
-    trace.py            GateResult, Trace (per-item record across Steps 1-4)
+    trace.py            GateResult, GateReport, Trace (per-item record across Steps 1-4)
 
 prompts/                Prompt templates (markdown with YAML frontmatter)
   generator/            One file per generator prompt variant
