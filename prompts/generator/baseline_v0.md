@@ -1,5 +1,5 @@
 ---
-variant: baseline_v1
+variant: baseline_v0
 temperature: 0.9
 schema_retries: 3
 ---
