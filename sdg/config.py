@@ -15,7 +15,7 @@ OPENROUTER_API_KEY: str = os.environ.get("OPENROUTER_API_KEY", "")
 WANDB_API_KEY: str = os.environ.get("WANDB_API_KEY", "")
 
 # Weave tracing project name (https://wandb.ai/site/weave/)
-WEAVE_PROJECT: str = "cofuente/synthetic-data-generator"
+WEAVE_PROJECT: str = "cofuente-newline-team/Synthetic Data Generation"
 
 # Paths
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent

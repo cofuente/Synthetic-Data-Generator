@@ -111,7 +111,7 @@ Defined in `sdg/config.py`; overridable via CLI flags or prompt frontmatter.
 | Inter-call delay | 0.5 s | `REQUEST_DELAY` |
 | API retry attempts | 3 (exponential backoff with jitter) | `API_RETRY_ATTEMPTS`, `API_RETRY_BASE_DELAY` |
 | Distribution floor (Step 2) | 0.18 (18% per category) | `DISTRIBUTION_FLOOR` |
-| Weave project | `cofuente/synthetic-data-generator` | `WEAVE_PROJECT` |
+| Weave project | `cofuente-newline-team/Synthetic Data Generation` | `WEAVE_PROJECT` |
 
 ## Architecture (high level)
 
@@ -133,7 +133,9 @@ Pipeline runs are traced with [W&B Weave](https://wandb.ai/site/weave/), which a
 - **LLM calls** — model, input messages, structured Pydantic output, token counts, latency
 - **Pipeline functions** — `run_generation`, `generate_item`, and future step functions decorated with `@weave.op`
 
-Tracing activates automatically when `WANDB_API_KEY` is set in `.env`. If the key is absent, the pipeline runs normally without tracing.
+Tracing activates automatically when `WANDB_API_KEY` is set in `.env`. If the key is absent, the pipeline runs normally without tracing. Traces are viewable at `wandb.ai/cofuente-newline-team/Synthetic Data Generation` under the Weave > Traces tab.
+
+**Planned: Classic W&B experiment tracking (Step 6).** Weave provides per-call LLM tracing for debugging. For run-over-run aggregate metrics (pass rates, failure counts, improvement ratios across iterations), classic `wandb.init()` / `wandb.log()` will be added in Step 6. This produces local `.wandb` files viewable in-IDE via the [Bread Wandb Viewer](https://marketplace.visualstudio.com/items?itemName=bread-tech.wandb-viewer) extension and run-comparison charts in the W&B web dashboard.
 
 ## Code Quality
 
