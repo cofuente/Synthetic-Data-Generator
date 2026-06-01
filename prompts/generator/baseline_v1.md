@@ -14,3 +14,4 @@ Requirements:
 - Include at least 3 ordered repair steps
 - Include at least 1 practical tip
 - The equipment_problem field should be a concise phrase describing the specific issue (e.g., "Ceiling light fixture flickering intermittently")
+- The safety info must name the specific hazard AND the specific precaution, and should be at least 1–2 full sentences

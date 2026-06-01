@@ -1,7 +1,7 @@
 """Step 1: Synthetic Q&A generation using Groq + Instructor.
 
 Usage:
-    python -m sdg.generator                           # baseline_v1, 12/category
+    python -m sdg.generator                           # baseline_v2, 12/category
     python -m sdg.generator --variant corrected_v1    # different prompt
     python -m sdg.generator --per-category 3          # quick test run
 """
@@ -196,7 +196,7 @@ def generate_item(
 
 @weave.op
 def run_generation(
-    variant: str = "baseline_v1",
+    variant: str = "baseline_v2",
     items_per_category: int = DEFAULT_ITEMS_PER_CATEGORY,
 ) -> tuple[list[Trace], int]:
     """Generate items across all 5 categories.
@@ -325,7 +325,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Step 1: DIY Q&A generation")
     parser.add_argument(
         "--variant",
-        default="baseline_v1",
+        default="baseline_v2",
         help="Prompt variant name (must match a file in prompts/generator/)",
     )
     parser.add_argument(

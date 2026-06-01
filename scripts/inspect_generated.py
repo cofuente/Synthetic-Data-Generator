@@ -36,7 +36,7 @@ if __name__ == "__main__":
         target = Path(sys.argv[1])
     else:
         # Find most recent baseline file
-        files = sorted(Path("data/generated").glob("baseline_v1_*.jsonl"))
+        files = sorted(Path("data/generated").glob("baseline_v*.jsonl"))
         if not files:
             print("No generated files found. Run: python -m sdg.generator --per-category 1")
             sys.exit(1)
