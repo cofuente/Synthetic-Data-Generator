@@ -45,6 +45,9 @@ python -m sdg.generator --per-category 3                          # Step 1: quic
 python -m sdg.quality_gate                                        # Step 2: quality gate (exits non-zero if gate fails)
 python -m sdg.quality_gate --input data/generated/x.jsonl         # explicit input
 python -m sdg.quality_gate --dry-run                              # check only, no output
+python -m sdg.human_labeler                                       # Step 3: label passed items (auto-discover)
+python -m sdg.human_labeler --sample 20                           # Step 3: label 20 items (stratified)
+python -m sdg.human_labeler --dry-run                             # Step 3: preview display, no writes
 python scripts/inspect_generated.py                               # print the most recent Step 1 output
 jupyter lab                                                       # optional: notebooks
 ```
@@ -74,6 +77,7 @@ sdg/                    Python package — pipeline modules
   config.py             env loading, paths, generation defaults
   generator.py          Step 1 — Groq + Instructor generation loop
   quality_gate.py       Step 2 — per-item checks, dedup, distribution gate
+  human_labeler.py      Step 3 — CLI for human 6-dim pass/fail labeling
   prompt_loader.py      YAML frontmatter parser, category context loader
   schemas/              Pydantic models shared across all steps
     qa.py               Category type, QAItem (7-field content model)
@@ -99,6 +103,8 @@ notebooks/              Jupyter notebooks for exploration (to be added as needed
 | Step 2 gated data | same stem + `_gated.jsonl` — contains **all** traces (passed and failed), each with `gate_result` populated; downstream steps filter on `gate_result.passed` |
 | Step 1 log | `logs/step1_{variant}_{run_id}.jsonl` |
 | Step 2 report | `logs/step2_{variant}_{run_id}.json` |
+| Step 3 human labels | `data/labels/human_{stem}.jsonl` |
+| Step 3 session log | `logs/step3_{variant}_{run_id}.json` |
 
 ### Generation defaults
 
