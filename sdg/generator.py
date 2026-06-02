@@ -250,6 +250,8 @@ def run_generation(
 
     successful: list[Trace] = []
     failure_count = 0
+    gen_start = time.monotonic()
+    items_done = 0
 
     try:
         with (
@@ -272,6 +274,8 @@ def run_generation(
                         schema_retries=schema_retries,
                     )
 
+                    items_done += 1
+
                     if item is not None and error is None:
                         trace = Trace(
                             trace_id=trace_id,
@@ -285,7 +289,7 @@ def run_generation(
                         successful.append(trace)
                         write_data_line(data_f, trace)
                         write_log_line(log_f, trace=trace, token_usage=token_usage)
-                        print(f"    [ok] {trace_id}")
+                        status = f"[ok] {trace_id}"
                     else:
                         failure = GenerationFailure(
                             trace_id=trace_id,
@@ -298,7 +302,17 @@ def run_generation(
                         )
                         failure_count += 1
                         write_log_line(log_f, failure=failure)
-                        print(f"    [fail] {trace_id} — {error}")
+                        status = f"[fail] {trace_id} — {error}"
+
+                    # ETA based on rolling average
+                    elapsed = time.monotonic() - gen_start
+                    remaining = total - items_done
+                    if items_done > 0 and remaining > 0:
+                        eta_secs = (elapsed / items_done) * remaining
+                        eta_min = eta_secs / 60
+                        print(f"    {status}  (~{eta_min:.0f}m remaining)")
+                    else:
+                        print(f"    {status}")
 
                     # Rate-limit pause (skip after last item)
                     is_last = cat_idx == len(CATEGORIES) - 1 and i == items_per_category - 1
@@ -311,7 +325,13 @@ def run_generation(
         print(f"\n  Run interrupted after" f" {len(successful) + failure_count}/{total} items")
 
     success_count = len(successful)
-    print(f"Results: {success_count} succeeded," f" {failure_count} failed out of {total}")
+    total_elapsed = time.monotonic() - gen_start
+    elapsed_min = total_elapsed / 60
+    print(
+        f"Results: {success_count} succeeded,"
+        f" {failure_count} failed out of {total}"
+        f" ({elapsed_min:.1f}m)"
+    )
     print(f"Output : {data_file_path}")
     print(f"Log    : {log_file_path}")
 
