@@ -40,7 +40,7 @@ The file is gitignored. Loaded into Python via `python-dotenv`'s `load_dotenv()`
 
 ```bash
 conda activate sdg
-python -m sdg.generator --variant baseline_v2                     # Step 1: generate (20/category = 100 items)
+python -m sdg.generator --variant baseline_v3                     # Step 1: generate (30/category = 150 items)
 python -m sdg.generator --per-category 3                          # Step 1: quick smoke test (15 items)
 python -m sdg.quality_gate                                        # Step 2: quality gate (exits non-zero if gate fails)
 python -m sdg.quality_gate --input data/generated/x.jsonl         # explicit input
@@ -105,6 +105,7 @@ prompts/                Prompt templates (markdown with YAML frontmatter)
   category_context/     One file per repair category (5 total)
 
 scripts/                Standalone utility scripts
+  patch_variant.py      Utility: to rename a run's variant in filenames + JSONL records for the occasional misfire
 tests/                  pytest test suite mirroring sdg/ structure
 data/                   Pipeline output (`generated/` and `raw/` gitignored; `labels/` and `benchmark_cache/` tracked)
 logs/                   Per-step JSONL logs + iteration logs (gitignored)
@@ -137,7 +138,7 @@ Defined in `sdg/config.py` — the single source of truth for all tunables. Prom
 | Setting | Default | Source |
 |---|---|---|
 | Generator model | `llama-3.1-8b-instant` (Groq) | `DEFAULT_MODEL` |
-| Items per category | 20 (100 total per run) | `DEFAULT_ITEMS_PER_CATEGORY` |
+| Items per category | 30 (150 total per run) | `DEFAULT_ITEMS_PER_CATEGORY` |
 | Inter-call delay | 0.5 s | `REQUEST_DELAY` |
 | API retry attempts | 3 (exponential backoff with jitter) | `API_RETRY_ATTEMPTS`, `API_RETRY_BASE_DELAY` |
 | Distribution floor (Step 2) | 0.18 (18% per category) | `DISTRIBUTION_FLOOR` |
@@ -154,7 +155,7 @@ Defined in `sdg/config.py` — the single source of truth for all tunables. Prom
 Six-step pipeline (full details in `ProjectInstructions.md`):
 
 1. **Generation** — Groq LLM produces structured Q&A items (Pydantic + Instructor)
-2. **Quality gate** — per-item: Pydantic re-validation + 6 concrete heuristic checks (`AnswerLengthCheck` D1, `SafetyLengthCheck` D2, `GenericSafetyPhraseCheck` D2, `ToolRealismCheck` D3, `TipLengthCheck` D6, `GenericTipPhraseCheck` D6); D4 and D5 are saved for the LLM judge. Batch: two dedup strategies (`FuzzyMatchDedup` via rapidfuzz `token_sort_ratio` at threshold 85; `CategoryQuestionTypeDedup` capping each category × question-type bucket at 3), then a per-category distribution check (≥ 18%, benchmark-aligned). Exits non-zero on gate failure.
+2. **Quality gate** — per-item: Pydantic re-validation + 6 concrete heuristic checks (`AnswerLengthCheck` D1, `SafetyLengthCheck` D2, `GenericSafetyPhraseCheck` D2, `ToolRealismCheck` D3, `TipLengthCheck` D6, `GenericTipPhraseCheck` D6); D4 and D5 are saved for the LLM judge. Batch: two dedup strategies (`FuzzyMatchDedup` via rapidfuzz `token_sort_ratio` at threshold 85; `CategoryQuestionTypeDedup` capping each category × question-type bucket at 5), then a per-category distribution check (≥ 18%, benchmark-aligned). Exits non-zero on gate failure.
 3. **Human labeling** — CLI walks a reviewer through each item across six quality dimensions
 4. **LLM-as-Judge** — independent OpenRouter-served judge scores the same six dimensions
 5. **Analysis & visualization** — segment-level metrics + heatmap + agreement charts
