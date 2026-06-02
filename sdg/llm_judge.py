@@ -25,8 +25,13 @@ from sdg.config import (
     API_RETRY_ATTEMPTS,
     API_RETRY_BASE_DELAY,
     DATA_DIR,
+    DEFAULT_JUDGE_MODEL,
+    DEFAULT_JUDGE_SCHEMA_RETRIES,
+    DEFAULT_JUDGE_TEMPERATURE,
+    DEFAULT_JUDGE_VARIANT,
     LOG_DIR,
     OPENROUTER_API_KEY,
+    OPENROUTER_BASE_URL,
     PROMPTS_DIR,
     REQUEST_DELAY,
     WANDB_API_KEY,
@@ -415,7 +420,7 @@ def write_judge_log_line(
 @weave.op
 def run_judge(
     input_path: Path,
-    variant: str = "baseline_v0",
+    variant: str = DEFAULT_JUDGE_VARIANT,
     force: bool = False,
 ) -> tuple[list[JudgeLabel], int]:
     """Run the LLM judge over all passing traces in *input_path*.
@@ -439,9 +444,9 @@ def run_judge(
     frontmatter, system_prompt = load_prompt(prompt_path)
 
     # Extract meta fields from frontmatter
-    temperature: float = float(frontmatter.get("temperature", 0.0))
-    schema_retries: int = int(frontmatter.get("schema_retries", 3))
-    model: str = str(frontmatter.get("model", "meta-llama/llama-3.3-70b-instruct"))
+    temperature: float = float(frontmatter.get("temperature", DEFAULT_JUDGE_TEMPERATURE))
+    schema_retries: int = int(frontmatter.get("schema_retries", DEFAULT_JUDGE_SCHEMA_RETRIES))
+    model: str = str(frontmatter.get("model", DEFAULT_JUDGE_MODEL))
     prompt_variant: str = str(frontmatter.get("variant", variant))
 
     # Load traces
@@ -500,7 +505,7 @@ def run_judge(
     # Create Instructor client
     client = instructor.from_openai(
         openai.OpenAI(
-            base_url="https://openrouter.ai/api/v1",
+            base_url=OPENROUTER_BASE_URL,
             api_key=OPENROUTER_API_KEY,
         )
     )
@@ -634,7 +639,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--variant",
-        default="baseline_v0",
+        default=DEFAULT_JUDGE_VARIANT,
         help="Judge prompt variant name (must match a file in prompts/judge/)",
     )
     parser.add_argument(
