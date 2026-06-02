@@ -244,6 +244,52 @@ def chart_category_distribution(
 # ---------------------------------------------------------------------------
 
 
+def chart_agreement_comparison(
+    before: dict[str, dict[str, float | None]],
+    after: dict[str, dict[str, float | None]],
+    output_dir: Path,
+) -> matplotlib.figure.Figure:
+    """Paired bar chart of per-dimension agreement: before vs after Phase A.
+
+    Args:
+        before: Pre-calibration agreement data (``{dim: {"raw": float, ...}}``).
+        after: Post-calibration agreement data (same shape).
+        output_dir: Directory where the PNG will be saved.
+
+    Returns:
+        The :class:`matplotlib.figure.Figure` object (already closed).
+    """
+    before_vals = [(before.get(dim, {}).get("raw") or 0.0) * 100 for dim in DIMENSION_FIELDS]
+    after_vals = [(after.get(dim, {}).get("raw") or 0.0) * 100 for dim in DIMENSION_FIELDS]
+
+    x = np.arange(len(DIM_SHORT_LABELS))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=CHART_FIGSIZE)
+    ax.bar(x - width / 2, before_vals, width, label="Before (Phase A)", color="steelblue")
+    ax.bar(x + width / 2, after_vals, width, label="After (Phase A)", color="seagreen")
+
+    # Threshold line
+    threshold_pct = AGREEMENT_THRESHOLD * 100
+    ax.axhline(
+        threshold_pct,
+        color="red",
+        linestyle="--",
+        label=f"Threshold ({threshold_pct:.0f}%)",
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(DIM_SHORT_LABELS)
+    ax.set_ylabel("Agreement (%)")
+    ax.set_ylim(0, 110)
+    ax.set_title("Human vs. LLM-Judge Agreement — Before & After Phase A")
+    ax.legend()
+
+    out = output_dir / "agreement_comparison.png"
+    _save_and_close(fig, out)
+    return fig
+
+
 def chart_pass_rate_comparison(
     baseline_rates: dict[str, float],
     corrected_rates: dict[str, float],

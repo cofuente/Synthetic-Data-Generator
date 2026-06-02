@@ -40,7 +40,7 @@ The file is gitignored. Loaded into Python via `python-dotenv`'s `load_dotenv()`
 
 ```bash
 conda activate sdg
-python -m sdg.generator --variant baseline_v2                     # Step 1: generate (12/category = 60 items)
+python -m sdg.generator --variant baseline_v2                     # Step 1: generate (20/category = 100 items)
 python -m sdg.generator --per-category 3                          # Step 1: quick smoke test (15 items)
 python -m sdg.quality_gate                                        # Step 2: quality gate (exits non-zero if gate fails)
 python -m sdg.quality_gate --input data/generated/x.jsonl         # explicit input
@@ -137,7 +137,7 @@ Defined in `sdg/config.py` — the single source of truth for all tunables. Prom
 | Setting | Default | Source |
 |---|---|---|
 | Generator model | `llama-3.1-8b-instant` (Groq) | `DEFAULT_MODEL` |
-| Items per category | 12 (60 total per run) | `DEFAULT_ITEMS_PER_CATEGORY` |
+| Items per category | 20 (100 total per run) | `DEFAULT_ITEMS_PER_CATEGORY` |
 | Inter-call delay | 0.5 s | `REQUEST_DELAY` |
 | API retry attempts | 3 (exponential backoff with jitter) | `API_RETRY_ATTEMPTS`, `API_RETRY_BASE_DELAY` |
 | Distribution floor (Step 2) | 0.18 (18% per category) | `DISTRIBUTION_FLOOR` |

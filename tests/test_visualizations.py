@@ -112,6 +112,47 @@ class TestChartCategoryDistribution:
 
 
 # ---------------------------------------------------------------------------
+# TestChartAgreementComparison
+# ---------------------------------------------------------------------------
+
+
+class TestChartAgreementComparison:
+    def test_creates_png(self, tmp_path: Path) -> None:
+        from sdg.visualizations import chart_agreement_comparison
+
+        before: dict[str, dict[str, float | None]] = {d: {"raw": 0.70, "kappa": 0.3} for d in DIMS}
+        after: dict[str, dict[str, float | None]] = {d: {"raw": 0.90, "kappa": 0.6} for d in DIMS}
+
+        fig = chart_agreement_comparison(before, after, tmp_path)
+        out = tmp_path / "agreement_comparison.png"
+
+        assert fig is not None
+        assert out.exists()
+        assert out.stat().st_size > 0
+
+    def test_has_threshold_line(self, tmp_path: Path) -> None:
+        from sdg.visualizations import chart_agreement_comparison
+
+        before = {d: {"raw": 0.70, "kappa": None} for d in DIMS}
+        after = {d: {"raw": 0.90, "kappa": None} for d in DIMS}
+
+        fig = chart_agreement_comparison(before, after, tmp_path)
+        ax = fig.axes[0]
+        assert len(ax.lines) >= 1
+
+    def test_has_paired_bars(self, tmp_path: Path) -> None:
+        from sdg.visualizations import chart_agreement_comparison
+
+        before = {d: {"raw": 0.70, "kappa": None} for d in DIMS}
+        after = {d: {"raw": 0.90, "kappa": None} for d in DIMS}
+
+        fig = chart_agreement_comparison(before, after, tmp_path)
+        ax = fig.axes[0]
+        # 6 dims × 2 bars = 12 patches (rectangles)
+        assert len(ax.patches) >= 12
+
+
+# ---------------------------------------------------------------------------
 # TestChartPassRateComparison
 # ---------------------------------------------------------------------------
 
