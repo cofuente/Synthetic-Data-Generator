@@ -40,7 +40,7 @@ The file is gitignored. Loaded into Python via `python-dotenv`'s `load_dotenv()`
 
 ```bash
 conda activate sdg
-python -m sdg.generator --variant baseline_v1                     # Step 1: generate (12/category = 60 items)
+python -m sdg.generator --variant baseline_v2                     # Step 1: generate (12/category = 60 items)
 python -m sdg.generator --per-category 3                          # Step 1: quick smoke test (15 items)
 python -m sdg.quality_gate                                        # Step 2: quality gate (exits non-zero if gate fails)
 python -m sdg.quality_gate --input data/generated/x.jsonl         # explicit input
@@ -48,6 +48,17 @@ python -m sdg.quality_gate --dry-run                              # check only, 
 python -m sdg.human_labeler                                       # Step 3: label passed items (auto-discover)
 python -m sdg.human_labeler --sample 20                           # Step 3: label 20 items (stratified)
 python -m sdg.human_labeler --dry-run                             # Step 3: preview display, no writes
+python -m sdg.llm_judge                                           # Step 4: judge gated items (auto-discover)
+python -m sdg.llm_judge --variant baseline_v0 --force             # Step 4: re-judge all items
+python -m sdg.llm_judge --dry-run                                 # Step 4: preview without API calls
+python -m sdg.analysis                                            # Step 5: metrics + charts (auto-discover)
+python -m sdg.analysis --dry-run                                  # Step 5: preview label file status
+python -m sdg.analysis --compare logs/step5_a.json logs/step5_b.json  # Step 5: compare two runs
+python -m sdg.iteration phase-a                                   # Step 6: judge calibration check
+python -m sdg.iteration phase-b --baseline logs/step5_base.json   # Step 6: diagnostic (worst segment)
+python -m sdg.iteration phase-b --baseline logs/step5_base.json \
+  --corrected logs/step5_fix.json                                 # Step 6: before/after comparison
+python -m sdg.iteration status                                    # Step 6: print iteration log summary
 python scripts/inspect_generated.py                               # print the most recent Step 1 output
 jupyter lab                                                       # optional: notebooks
 ```
@@ -78,20 +89,26 @@ sdg/                    Python package — pipeline modules
   generator.py          Step 1 — Groq + Instructor generation loop
   quality_gate.py       Step 2 — per-item checks, dedup, distribution gate
   human_labeler.py      Step 3 — CLI for human 6-dim pass/fail labeling
+  llm_judge.py          Step 4 — OpenRouter LLM-as-Judge scoring
+  analysis.py           Step 5 — segment metrics, agreement, gate stats
+  visualizations.py     Step 5 — chart rendering (heatmap, agreement, comparison)
+  iteration.py          Step 6 — Phase A calibration + Phase B correction
   prompt_loader.py      YAML frontmatter parser, category context loader
   schemas/              Pydantic models shared across all steps
     qa.py               Category type, QAItem (7-field content model)
     labels.py           LabelBase, HumanLabel, JudgeLabel (6-dim pass/fail)
-    trace.py            GateResult, GateReport, Trace (per-item record across Steps 1-4)
+    trace.py            GateResult, GateReport, Trace (per-item record across all steps)
 
 prompts/                Prompt templates (markdown with YAML frontmatter)
   generator/            One file per generator prompt variant
+  judge/                One file per judge prompt variant
   category_context/     One file per repair category (5 total)
 
 scripts/                Standalone utility scripts
 tests/                  pytest test suite mirroring sdg/ structure
-data/                   Pipeline output (gitignored except curated samples)
-logs/                   Per-step JSONL logs (gitignored)
+data/                   Pipeline output (`generated/` and `raw/` gitignored; `labels/` and `benchmark_cache/` tracked)
+logs/                   Per-step JSONL logs + iteration logs (gitignored)
+visualizations/         Step 5 chart PNGs (gitignored)
 notebooks/              Jupyter notebooks for exploration (to be added as needed)
 ```
 
@@ -105,23 +122,34 @@ notebooks/              Jupyter notebooks for exploration (to be added as needed
 | Step 2 report | `logs/step2_{variant}_{run_id}.json` |
 | Step 3 human labels | `data/labels/human_{stem}.jsonl` |
 | Step 3 session log | `logs/step3_{variant}_{run_id}.json` |
+| Step 4 judge labels | `data/labels/judge_{judge_variant}_{stem}.jsonl` |
+| Step 4 log | `logs/step4_{judge_variant}_{run_id}.jsonl` |
+| Step 5 metrics | `logs/step5_{variant}_{run_id}.json` |
+| Step 5 charts | `visualizations/{variant}_segment_heatmap.png`, `*_agreement.png`, `*_category_distribution.png` |
+| Step 5 comparison charts | `visualizations/{variant}_pass_rate_comparison.png`, `*_improvement_summary.png` |
+| Step 6 iteration log (md) | `logs/iterations.md` |
+| Step 6 iteration log (json) | `logs/iterations.json` |
 
 ### Generation defaults
 
-Defined in `sdg/config.py`; overridable via CLI flags or prompt frontmatter.
+Defined in `sdg/config.py` — the single source of truth for all tunables. Prompt frontmatter documents the values a prompt was authored against but does not override config.
 
 | Setting | Default | Source |
 |---|---|---|
-| Model | `llama-3.3-70b-versatile` | `DEFAULT_MODEL` |
+| Generator model | `llama-3.1-8b-instant` (Groq) | `DEFAULT_MODEL` |
 | Items per category | 12 (60 total per run) | `DEFAULT_ITEMS_PER_CATEGORY` |
 | Inter-call delay | 0.5 s | `REQUEST_DELAY` |
 | API retry attempts | 3 (exponential backoff with jitter) | `API_RETRY_ATTEMPTS`, `API_RETRY_BASE_DELAY` |
 | Distribution floor (Step 2) | 0.18 (18% per category) | `DISTRIBUTION_FLOOR` |
+| Judge model | `meta-llama/llama-3.3-70b-instruct` (OpenRouter) | `DEFAULT_JUDGE_MODEL` |
+| Judge temperature | 0.0 | `DEFAULT_JUDGE_TEMPERATURE` |
+| Judge prompt variant | `baseline_v0` | `DEFAULT_JUDGE_VARIANT` |
+| Agreement threshold (Step 5) | 0.80 (80%) | `AGREEMENT_THRESHOLD` |
 | Weave project | `cofuente-newline-team/Synthetic Data Generation` | `WEAVE_PROJECT` |
 
 ## Architecture (high level)
 
-> **Current status (branch `step-3`)**: Steps 1 and 2 are implemented and tested (82 tests, all passing). Steps 3–6 are not yet built. The most recent baseline run produced 60 items, of which only 20 cleared the Step 2 gate (mostly D2 `safety_info_too_short` plus 16 dedup removals). Two categories fell well below the 18% distribution floor (`general_home_repair`: 2, `appliance_repair`: 3), so the gate reports `gate_pass: false`. **The baseline is being regenerated before Step 3 begins** so labeling runs against a batch that actually clears the distribution check.
+> **Current status:** All 6 pipeline steps are implemented and tested (~235 tests). Steps 1–4 are merged to `main`; Steps 5–6 are on the `step-6` branch pending final pipeline run. Currently running the full pipeline with an 8B model (`llama-3.1-8b-instant`) to establish a weak baseline for the Step 6 improvement narrative.
 
 Six-step pipeline (full details in `ProjectInstructions.md`):
 
@@ -137,11 +165,9 @@ Six-step pipeline (full details in `ProjectInstructions.md`):
 Pipeline runs are traced with [W&B Weave](https://wandb.ai/site/weave/), which auto-instruments Groq and Instructor calls. Each pipeline run produces a nested trace tree visible in the Weave dashboard showing:
 
 - **LLM calls** — model, input messages, structured Pydantic output, token counts, latency
-- **Pipeline functions** — `run_generation`, `generate_item`, and future step functions decorated with `@weave.op`
+- **Pipeline functions** — all step entry points (`run_generation`, `run_gate`, `run_judge`, `run_analysis`, etc.) and per-item functions decorated with `@weave.op`
 
 Tracing activates automatically when `WANDB_API_KEY` is set in `.env`. If the key is absent, the pipeline runs normally without tracing. Traces are viewable at `wandb.ai/cofuente-newline-team/Synthetic Data Generation` under the Weave > Traces tab.
-
-**Planned: Classic W&B experiment tracking (Step 6).** Weave provides per-call LLM tracing for debugging. For run-over-run aggregate metrics (pass rates, failure counts, improvement ratios across iterations), classic `wandb.init()` / `wandb.log()` will be added in Step 6. This produces local `.wandb` files viewable in-IDE via the [Bread Wandb Viewer](https://marketplace.visualstudio.com/items?itemName=bread-tech.wandb-viewer) extension and run-comparison charts in the W&B web dashboard.
 
 ## Code Quality
 

@@ -29,7 +29,7 @@ def test_default_generation_settings() -> None:
         REQUEST_DELAY,
     )
 
-    assert DEFAULT_MODEL == "llama-3.3-70b-versatile"
+    assert DEFAULT_MODEL == "llama-3.1-8b-instant"
     assert DEFAULT_ITEMS_PER_CATEGORY == 12
     assert REQUEST_DELAY > 0
     assert API_RETRY_ATTEMPTS >= 1

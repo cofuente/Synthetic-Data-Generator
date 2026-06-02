@@ -444,9 +444,9 @@ def run_judge(
     frontmatter, system_prompt = load_prompt(prompt_path)
 
     # Extract meta fields from frontmatter
-    temperature: float = float(frontmatter.get("temperature", DEFAULT_JUDGE_TEMPERATURE))
-    schema_retries: int = int(frontmatter.get("schema_retries", DEFAULT_JUDGE_SCHEMA_RETRIES))
-    model: str = str(frontmatter.get("model", DEFAULT_JUDGE_MODEL))
+    temperature: float = DEFAULT_JUDGE_TEMPERATURE
+    schema_retries: int = DEFAULT_JUDGE_SCHEMA_RETRIES
+    model: str = DEFAULT_JUDGE_MODEL
     prompt_variant: str = str(frontmatter.get("variant", variant))
 
     # Load traces

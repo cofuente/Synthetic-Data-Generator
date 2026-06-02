@@ -30,6 +30,8 @@ from sdg.config import (
     DATA_DIR,
     DEFAULT_ITEMS_PER_CATEGORY,
     DEFAULT_MODEL,
+    DEFAULT_SCHEMA_RETRIES,
+    DEFAULT_TEMPERATURE,
     GROQ_API_KEY,
     LOG_DIR,
     PROMPTS_DIR,
@@ -212,9 +214,9 @@ def run_generation(
     prompt_path = PROMPTS_DIR / "generator" / f"{variant}.md"
     meta, system_prompt = load_prompt(prompt_path)
 
-    temperature: float = meta.get("temperature", 0.9)
-    schema_retries: int = meta.get("schema_retries", 3)
-    model: str = meta.get("model", DEFAULT_MODEL)
+    temperature: float = DEFAULT_TEMPERATURE
+    schema_retries: int = DEFAULT_SCHEMA_RETRIES
+    model: str = DEFAULT_MODEL
     prompt_variant: str = meta.get("variant", variant)
 
     # Load category contexts (fail fast if any missing)
