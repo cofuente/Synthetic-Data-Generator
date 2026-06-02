@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -29,6 +30,11 @@ from sdg.human_labeler import (
     write_session_log,
 )
 from sdg.schemas import Category, GateResult, HumanLabel, QAItem, Trace
+
+
+def _strip_ansi(text: str) -> str:
+    """Remove ANSI escape sequences from *text* for test assertions."""
+    return re.sub(r"\033\[[0-9;]*m", "", text)
 
 
 class TestConstants:
@@ -106,8 +112,9 @@ class TestFormatItemHeader:
         assert "qa_c368c75f" in result
 
     def test_contains_rubric(self) -> None:
-        result = format_item_header(3, 20, "plumbing_repair", "qa_c368c75f")
-        assert "Rubric:" in result
+        result = _strip_ansi(format_item_header(3, 20, "plumbing_repair", "qa_c368c75f"))
+        assert "D1=answer" in result
+        assert "D6=tips" in result
 
 
 # ---------------------------------------------------------------------------
@@ -117,15 +124,15 @@ class TestFormatItemHeader:
 
 class TestFormatFullItem:
     def test_contains_all_field_labels(self, sample_qa_item: QAItem) -> None:
-        result = format_full_item(sample_qa_item)
+        result = _strip_ansi(format_full_item(sample_qa_item))
         for label in [
-            "Question",
-            "Equipment problem",
-            "Answer",
-            "Steps",
-            "Tools required",
-            "Safety info",
-            "Tips",
+            "Question:",
+            "Problem:",
+            "Answer:",
+            "Steps:",
+            "Tools:",
+            "Safety:",
+            "Tips:",
         ]:
             assert label in result, f"Missing label: {label!r}"
 
@@ -142,33 +149,26 @@ class TestFormatFullItem:
 
 
 class TestFormatDimensionPrompt:
-    def test_d2_highlights_safety_info(self, sample_qa_item: QAItem) -> None:
-        result = format_dimension_prompt("safety_specificity", sample_qa_item)
-        assert sample_qa_item.safety_info in result
+    def test_shows_question_not_field_content(self, sample_qa_item: QAItem) -> None:
+        result = _strip_ansi(format_dimension_prompt("safety_specificity", sample_qa_item))
+        # Should contain the dimension question, not the field content
+        assert "specific hazard" in result
+        # Field content should NOT be reprinted in the prompt
+        assert sample_qa_item.safety_info not in result
 
-    def test_d3_highlights_tools_required(self, sample_qa_item: QAItem) -> None:
-        result = format_dimension_prompt("tool_realism", sample_qa_item)
-        assert "adjustable wrench" in result
-        assert "pipe tape" in result
+    def test_shows_dimension_label(self, sample_qa_item: QAItem) -> None:
+        result = _strip_ansi(format_dimension_prompt("tool_realism", sample_qa_item))
+        assert "D3" in result
+        assert "Tool Realism" in result
 
-    def test_d6_highlights_tips(self, sample_qa_item: QAItem) -> None:
-        result = format_dimension_prompt("tip_usefulness", sample_qa_item)
-        assert "Take a photo before disassembly to remember the order." in result
+    def test_shows_fail_hint(self, sample_qa_item: QAItem) -> None:
+        result = _strip_ansi(format_dimension_prompt("tip_usefulness", sample_qa_item))
+        assert "merely restate" in result
 
-    def test_d4_answer_is_truncated(self, sample_qa_item: QAItem) -> None:
-        result = format_dimension_prompt("scope_appropriateness", sample_qa_item)
-        # answer is 250 "A"s, should be truncated to 200 chars + "..."
-        assert "..." in result
-        assert "A" * 250 not in result
-
-    def test_d5_answer_is_truncated(self, sample_qa_item: QAItem) -> None:
-        result = format_dimension_prompt("context_clarity", sample_qa_item)
-        assert "..." in result
-        assert "A" * 250 not in result
-
-    def test_d1_shows_step_count(self, sample_qa_item: QAItem) -> None:
-        result = format_dimension_prompt("answer_completeness", sample_qa_item)
-        assert "3 steps listed" in result
+    def test_shows_progress_bar(self, sample_qa_item: QAItem) -> None:
+        progress = {"answer_completeness": True, "safety_specificity": False}
+        result = _strip_ansi(format_dimension_prompt("tool_realism", sample_qa_item, progress))
+        assert "D3" in result
 
     def test_ends_with_yn_prompt(self, sample_qa_item: QAItem) -> None:
         for dim_field in DIMENSION_FIELDS:
@@ -176,6 +176,24 @@ class TestFormatDimensionPrompt:
             assert result.rstrip().endswith(
                 "[y/n]:"
             ), f"{dim_field} prompt does not end with [y/n]:"
+
+
+class TestFormatFullItemHighlighting:
+    def test_highlight_fields_get_highlight_color(self, sample_qa_item: QAItem) -> None:
+        result = format_full_item(
+            sample_qa_item, item_color="\033[36m", highlight_fields=("safety_info",)
+        )
+        # Highlighted field should use the highlight escape code
+        assert "\033[1;93m" in result
+        assert sample_qa_item.safety_info in _strip_ansi(result)
+
+    def test_non_highlighted_fields_use_item_color(self, sample_qa_item: QAItem) -> None:
+        result = format_full_item(sample_qa_item, item_color="\033[36m", highlight_fields=("tips",))
+        plain = _strip_ansi(result)
+        # Question should still appear (not highlighted)
+        assert sample_qa_item.question in plain
+        # Tips content should appear (highlighted)
+        assert "Take a photo" in plain
 
 
 # ---------------------------------------------------------------------------
@@ -186,14 +204,14 @@ class TestFormatDimensionPrompt:
 class TestFormatConfirmationSummary:
     def test_all_pass(self) -> None:
         dims = {field: True for field in DIMENSION_FIELDS}
-        result = format_confirmation_summary(dims)
+        result = _strip_ansi(format_confirmation_summary(dims))
         assert "PASS (0 dims failed)" in result
         for _field in DIMENSION_FIELDS:
             assert "PASS" in result
 
     def test_mixed_shows_fail_count(self) -> None:
         dims = {field: (i % 2 == 0) for i, field in enumerate(DIMENSION_FIELDS)}
-        result = format_confirmation_summary(dims)
+        result = _strip_ansi(format_confirmation_summary(dims))
         assert "FAIL (3 dims failed)" in result
         assert "[Enter] next item" in result
         assert "[r] re-label this item" in result

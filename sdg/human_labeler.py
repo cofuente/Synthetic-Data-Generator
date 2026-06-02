@@ -147,13 +147,59 @@ def parse_yn(raw: str) -> bool | str | None:
 
 
 # ---------------------------------------------------------------------------
+# ANSI color helpers
+# ---------------------------------------------------------------------------
+
+_RESET = "\033[0m"
+_BOLD = "\033[1m"
+_DIM = "\033[2m"
+_UNDERLINE = "\033[4m"
+
+# Rotating item colors — one per item, cycling through 6
+_ITEM_COLORS: list[str] = [
+    "\033[36m",  # cyan
+    "\033[33m",  # yellow
+    "\033[35m",  # magenta
+    "\033[32m",  # green
+    "\033[34m",  # blue
+    "\033[91m",  # bright red
+]
+
+# Secondary highlight applied to content of fields relevant to the current dimension
+_HIGHLIGHT = "\033[1;93m"  # bold + bright yellow
+
+
+def _color(text: str, code: str) -> str:
+    """Wrap *text* in an ANSI color code."""
+    return f"{code}{text}{_RESET}"
+
+
+def _bold(text: str) -> str:
+    return f"{_BOLD}{text}{_RESET}"
+
+
+def _dim(text: str) -> str:
+    return f"{_DIM}{text}{_RESET}"
+
+
+def _clear_screen() -> None:
+    """Clear terminal and move cursor to top-left."""
+    print("\033[2J\033[H", end="", flush=True)
+
+
+def _term_width() -> int:
+    """Return terminal width, defaulting to 80."""
+    try:
+        return os.get_terminal_size().columns
+    except OSError:
+        return 80
+
+
+# ---------------------------------------------------------------------------
 # Display formatting
 # ---------------------------------------------------------------------------
 
-_RUBRIC = (
-    "Rubric: D1=answer complete? D2=safety specific? D3=tools realistic?\n"
-    "          D4=scope appropriate? D5=context clear? D6=tips useful?"
-)
+_RUBRIC_SHORT = "D1=answer  D2=safety  D3=tools  D4=scope  D5=context  D6=tips"
 
 _ANSWER_TRUNCATE_LEN = 200
 
@@ -163,78 +209,107 @@ def format_item_header(
     total: int,
     category: str,
     trace_id: str,
+    item_color: str = "",
 ) -> str:
     """Return the top-of-screen header for a labeling item.
 
-    Example output::
-
-        --- Item 3/20 [plumbing_repair] trace_id=qa_c368c75f ---
-        Rubric: D1=answer complete? D2=safety specific? D3=tools realistic?
-                  D4=scope appropriate? D5=context clear? D6=tips useful?
+    Uses a full-width separator and compact rubric.
     """
-    banner = f"--- Item {item_num}/{total} [{category}] trace_id={trace_id} ---"
-    return f"{banner}\n{_RUBRIC}"
+    w = _term_width()
+    title = f" Item {item_num}/{total} [{category}] {trace_id} "
+    banner = _bold(_color(title.center(w, "\u2501"), item_color))
+    rubric = _dim(_RUBRIC_SHORT)
+    return f"{banner}\n{rubric}"
 
 
-def format_full_item(item: QAItem) -> str:
-    """Return a complete multi-line display of all 7 QAItem fields."""
+def format_full_item(
+    item: QAItem,
+    item_color: str = "",
+    highlight_fields: tuple[str, ...] = (),
+) -> str:
+    """Return a complete multi-line display of all 7 QAItem fields, colorized.
+
+    Fields listed in *highlight_fields* are rendered with a secondary
+    highlight color so the reviewer's eye is drawn to the relevant content
+    for the current dimension.
+    """
     tools_str = ", ".join(item.tools_required)
-    numbered_steps = "\n".join(f"  {i}. {step}" for i, step in enumerate(item.steps, start=1))
-    tips_str = "\n".join(f"  • {tip}" for tip in item.tips)
+    numbered_steps = "\n".join(f"    {i}. {step}" for i, step in enumerate(item.steps, start=1))
+    tips_str = "\n".join(f"    \u2022 {tip}" for tip in item.tips)
 
-    return (
-        f"Question: {item.question}\n"
-        f"Equipment problem: {item.equipment_problem}\n"
-        f"Answer: {item.answer}\n"
-        f"Steps:\n{numbered_steps}\n"
-        f"Tools required: {tools_str}\n"
-        f"Safety info: {item.safety_info}\n"
-        f"Tips:\n{tips_str}"
-    )
+    fields: list[tuple[str, str, str]] = [
+        ("question", "Question:", item.question),
+        ("equipment_problem", "Problem:", f" {item.equipment_problem}"),
+        ("answer", "Answer:", f"  {item.answer}"),
+        ("steps", "Steps:", f"\n{numbered_steps}"),
+        ("tools_required", "Tools:", f"   {tools_str}"),
+        ("safety_info", "Safety:", f"  {item.safety_info}"),
+        ("tips", "Tips:", f"\n{tips_str}"),
+    ]
 
+    lines: list[str] = []
+    for field_name, label, value in fields:
+        if field_name in highlight_fields:
+            lines.append(f"  {_color(label, item_color)} {_color(value, _HIGHLIGHT)}")
+        else:
+            lines.append(f"  {_color(label, item_color)} {value}")
 
-def _get_field_highlight(field: str, item: QAItem) -> str:
-    """Return a formatted display string for a single highlighted field."""
-    if field == "answer":
-        value: str = item.answer
-        if len(value) > _ANSWER_TRUNCATE_LEN:
-            value = value[:_ANSWER_TRUNCATE_LEN] + "..."
-        return f"  answer: {value}"
-    if field == "steps":
-        count = len(item.steps)
-        return f"  steps: {count} steps listed"
-    if field == "tools_required":
-        tools_str = ", ".join(item.tools_required)
-        return f"  tools_required: {tools_str}"
-    if field == "tips":
-        tips_str = "\n    ".join(item.tips)
-        return f"  tips: {tips_str}"
-    raw: object = getattr(item, field)
-    return f"  {field}: {raw}"
+    return "\n".join(lines)
 
 
-def format_dimension_prompt(dim_field: str, item: QAItem) -> str:
+def _format_progress(
+    current_dim: str,
+    results_so_far: dict[str, bool],
+) -> str:
+    """Return a compact progress bar.
+
+    Example: ``[D1 \u2713 D2 \u2717 D3 \u25b8 D4 \u00b7 D5 \u00b7 D6 \u00b7]``.
+    """
+    parts: list[str] = []
+    for dim_field in DIMENSION_FIELDS:
+        prefix = _DIM_PREFIX[dim_field]
+        if dim_field in results_so_far:
+            if results_so_far[dim_field]:
+                parts.append(_color(f"{prefix} \u2713", "\033[32m"))
+            else:
+                parts.append(_color(f"{prefix} \u2717", "\033[91m"))
+        elif dim_field == current_dim:
+            parts.append(_bold(f"{prefix} \u25b8"))
+        else:
+            parts.append(_dim(f"{prefix} \u00b7"))
+    return "[" + "  ".join(parts) + "]"
+
+
+def format_dimension_prompt(
+    dim_field: str,
+    item: QAItem,
+    results_so_far: dict[str, bool] | None = None,
+) -> str:
     """Return the prompt block for a single labeling dimension.
 
-    Includes the dimension label, question, highlighted fields from the item,
-    the fail hint, and a trailing ``[y/n]: `` prompt.
+    Shows the progress bar, dimension label, question, and fail hint.
+    The relevant fields are highlighted in the item display above — no
+    content is reprinted here.
     """
     prompt_meta = DIMENSION_PROMPTS[dim_field]
     label = prompt_meta["label"]
     question = prompt_meta["question"]
     fail_hint = prompt_meta["fail_hint"]
-    highlight_fields: tuple[str, ...] = prompt_meta["highlight_fields"]
 
-    highlights = "\n".join(_get_field_highlight(f, item) for f in highlight_fields)
+    w = _term_width()
+    sep = "\u2500" * w
+
+    progress = _format_progress(dim_field, results_so_far or {})
+
     return (
-        f"\n{label}\n"
+        f"\n{sep}\n"
+        f"{_bold(label)}  {progress}\n"
+        f"\n"
         f"  {question}\n"
         f"\n"
-        f"{highlights}\n"
+        f"  {_dim(f'({fail_hint})')}\n"
         f"\n"
-        f"  ({fail_hint})\n"
-        f"\n"
-        f"[y/n]: "
+        f"  [y/n]: "
     )
 
 
@@ -248,12 +323,14 @@ def format_confirmation_summary(dims: dict[str, bool]) -> str:
     failed = 0
     for field, passed in dims.items():
         label = DIMENSION_PROMPTS[field]["label"]
-        verdict = "PASS" if passed else "FAIL"
-        if not passed:
+        if passed:
+            verdict = _color("PASS", "\033[32m")
+        else:
+            verdict = _color("FAIL", "\033[91m")
             failed += 1
         lines.append(f"  {label}: {verdict}")
 
-    overall = "PASS" if failed == 0 else "FAIL"
+    overall = _color("PASS", "\033[32m") if failed == 0 else _color("FAIL", "\033[91m")
     lines.append(f"\nOverall: {overall} ({failed} dims failed)")
     lines.append("\n[Enter] next item | [r] re-label this item | [q] save & quit")
     return "\n".join(lines)
@@ -644,16 +721,29 @@ def save_label_with_trace(label: HumanLabel, label_path: Path) -> HumanLabel:
 # ---------------------------------------------------------------------------
 
 
-def collect_dimension_labels(trace: Trace) -> dict[str, bool] | str:
+def collect_dimension_labels(
+    trace: Trace,
+    item_num: int,
+    total: int,
+    item_color: str,
+) -> dict[str, bool] | str:
     """Prompt the user for y/n on each of the 6 labeling dimensions.
+
+    Clears and reprints the item before each dimension so the generated
+    content stays visible at the top of the screen.
 
     Returns a dict mapping each DIMENSION_FIELD to a bool, or the string
     ``"quit"`` if the user presses ``q`` at any prompt.
     """
     dims: dict[str, bool] = {}
     for dim_field in DIMENSION_FIELDS:
+        hi_fields = DIMENSION_PROMPTS[dim_field]["highlight_fields"]
         while True:
-            prompt_text = format_dimension_prompt(dim_field, trace.item)
+            _clear_screen()
+            print(format_item_header(item_num, total, trace.category, trace.trace_id, item_color))
+            print()
+            print(format_full_item(trace.item, item_color, highlight_fields=hi_fields))
+            prompt_text = format_dimension_prompt(dim_field, trace.item, dims)
             print(prompt_text, end="", flush=True)
             try:
                 raw = input()
@@ -677,6 +767,7 @@ def label_single_item(
     label_path: Path,
     all_labels: list[HumanLabel],
     dry_run: bool,
+    item_color: str = "",
 ) -> HumanLabel | str:
     """Interactively label one item, with re-label and confirm logic.
 
@@ -684,15 +775,8 @@ def label_single_item(
     user requests an early exit.
     """
     while True:
-        # Print item header and full content
-        print()
-        print(format_item_header(item_num, total, trace.category, trace.trace_id))
-        print()
-        print(format_full_item(trace.item))
-        print()
-
-        # Collect dimension labels
-        dims_result = collect_dimension_labels(trace)
+        # Collect dimension labels (clears + reprints item per dimension)
+        dims_result = collect_dimension_labels(trace, item_num, total, item_color)
         if dims_result == "quit":
             return "quit"
         dims: dict[str, bool] = dims_result  # type: ignore[assignment]
@@ -851,6 +935,8 @@ def main() -> None:
             if session_start is None:
                 session_start = datetime.now(UTC)
 
+            item_color = _ITEM_COLORS[(idx - 1) % len(_ITEM_COLORS)]
+
             result = label_single_item(
                 trace=trace,
                 item_num=items_skipped_resume + idx,
@@ -858,6 +944,7 @@ def main() -> None:
                 label_path=label_path,
                 all_labels=all_labels,
                 dry_run=args.dry_run,
+                item_color=item_color,
             )
 
             if result == "quit":
