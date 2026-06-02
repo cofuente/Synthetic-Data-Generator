@@ -18,4 +18,6 @@ pytest-of-*/
 visualizations/
 data/raw/
 data/generated/
-logs/
+logs/*
+!logs/iterations.md
+!logs/iterations.json

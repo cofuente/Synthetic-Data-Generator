@@ -1,0 +1,26 @@
+[
+  {
+    "iteration": 1,
+    "date": "2026-06-02",
+    "phase": "baseline",
+    "change": "Baseline generator prompt (baseline_v2) + baseline judge (baseline_v0)",
+    "hypothesis": null,
+    "metrics_path": "logs/step2_baseline_v2_run_20260602_032227_9bc0.json",
+    "agreement_raw": null,
+    "failure_rate": 0.483,
+    "improvement_ratio": null,
+    "decision": "Gate FAIL \u2014 31/60 survivors (need \u226550), distribution failed (appliance_repair 16.1%, below 18% floor). Dedup removed 26/60 items (43%). 8B model clusters on 'how' questions."
+  },
+  {
+    "iteration": 2,
+    "date": "2026-06-02",
+    "phase": "baseline",
+    "change": "Scaled to 100 items (20/cat) to increase survivor count",
+    "hypothesis": "More raw items would produce \u226550 survivors after dedup",
+    "metrics_path": "logs/step2_baseline_v2_run_20260602_040332_87a3.json",
+    "agreement_raw": null,
+    "failure_rate": 0.636,
+    "improvement_ratio": null,
+    "decision": "Gate FAIL \u2014 36/99 survivors, 60 deduped (61%). Scaling alone insufficient; CategoryQuestionTypeDedup (max_per_group=3) too aggressive for 8B model's 'how' question bias. Applied A+B+D fix (Decision 25): items/cat 20\u219230, max_per_group 3\u21925, diversity prompt hint \u2192 baseline_v3."
+  }
+]
