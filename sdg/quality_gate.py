@@ -289,7 +289,7 @@ class CategoryQuestionTypeDedup(BaseDedupStrategy):
 
     name = "category_question_type"
 
-    def __init__(self, max_per_group: int = 3) -> None:
+    def __init__(self, max_per_group: int = 5) -> None:
         self.max_per_group = max_per_group
 
     @weave.op

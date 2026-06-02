@@ -47,7 +47,7 @@ API_RETRY_BASE_DELAY: float = 2.0  # seconds; doubles on each retry
 DEFAULT_MODEL: str = "llama-3.1-8b-instant"  # Groq model slug
 DEFAULT_TEMPERATURE: float = 0.9  # generation sampling temperature
 DEFAULT_SCHEMA_RETRIES: int = 3  # Instructor-level retries for schema validation
-DEFAULT_ITEMS_PER_CATEGORY: int = 20  # 100 total; buffer for ~50% Step 2 attrition
+DEFAULT_ITEMS_PER_CATEGORY: int = 30  # 150 total; buffer for ~60% Step 2 attrition
 
 # ---------------------------------------------------------------------------
 # Step 2 — Quality gate
