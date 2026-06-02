@@ -382,6 +382,32 @@ def compute_segment_metrics(df: pd.DataFrame) -> dict[str, dict[str, object]]:
     return result
 
 
+def _compute_gate_stats_from_raw_and_gated(
+    raw_traces: list[Trace], gated_traces: list[Trace]
+) -> dict[str, dict[str, int | float]]:
+    """Compute gate stats by cross-referencing raw and gated trace lists.
+
+    The raw file traces may have gate_result=None (Step 1 output).
+    The gated file traces are the ones that passed (Step 2 output).
+    Total = count per category from raw, Passed = count per category from gated.
+    """
+    from collections import Counter
+
+    raw_counts: Counter[str] = Counter(t.category for t in raw_traces)
+    gated_counts: Counter[str] = Counter(t.category for t in gated_traces)
+
+    stats: dict[str, dict[str, int | float]] = {}
+    for cat in CATEGORIES:
+        total = raw_counts.get(cat, 0)
+        passed = gated_counts.get(cat, 0)
+        stats[cat] = {
+            "passed": passed,
+            "total": total,
+            "rate": passed / total if total > 0 else 0.0,
+        }
+    return stats
+
+
 # ---------------------------------------------------------------------------
 # CLI print helpers
 # ---------------------------------------------------------------------------
@@ -480,13 +506,30 @@ def run_analysis(input_path: Path) -> AnalysisResult:
         chart_segment_heatmap,
     )
 
-    # Load passing traces
+    # Load passing traces (from gated file — these are the ones with labels)
     traces = load_and_validate_traces(input_path)
 
     # Derive variant and run_id from filename
     stem = input_path.stem.replace("_gated", "")
     variant, _ = _parse_variant_run_id(stem)
     run_id = make_run_id()
+
+    # Load ALL traces (pre-gated) for gate stats — shows how many were dropped
+    raw_path = input_path.parent / f"{stem}.jsonl"
+    all_traces: list[Trace] = []
+    if raw_path.exists():
+        with raw_path.open() as fh:
+            for raw_line in fh:
+                raw_line = raw_line.strip()
+                if not raw_line:
+                    continue
+                try:
+                    all_traces.append(Trace.model_validate_json(raw_line))
+                except (ValidationError, ValueError):
+                    continue
+    if not all_traces:
+        # Fall back to gated traces if raw file not found
+        all_traces = traces
 
     # Load human labels
     labels_dir = DATA_DIR / "labels"
@@ -514,7 +557,7 @@ def run_analysis(input_path: Path) -> AnalysisResult:
     dim_rates_human = compute_dimension_pass_rates(df, "human")
     dim_rates_judge = compute_dimension_pass_rates(df, "judge")
     agreement_data = compute_agreement(df)
-    gate_stats = compute_gate_stats(traces)
+    gate_stats = _compute_gate_stats_from_raw_and_gated(all_traces, traces)
     segment_metrics = compute_segment_metrics(df)
 
     # Overall pass rate (judge)
@@ -568,7 +611,14 @@ def run_analysis(input_path: Path) -> AnalysisResult:
         print(f"WARNING: agreement chart failed: {exc}")
 
     try:
-        generated_counts = {cat: int(stats["passed"]) for cat, stats in gate_stats.items()}
+        # Count gated (passing) traces per category — NOT from gate_stats
+        # (gate_stats uses the raw pre-gated file where gate_result may be None)
+        from collections import Counter
+
+        gated_counts: Counter[str] = Counter(t.category for t in traces)
+        generated_counts: dict[str, int] = {
+            str(cat): gated_counts.get(cat, 0) for cat in CATEGORIES
+        }
         benchmark: dict[str, int] = {cat: 1000 for cat in CATEGORIES}
         chart_category_distribution(generated_counts, benchmark, variant, VISUALIZATIONS_DIR)
     except Exception as exc:  # pragma: no cover
