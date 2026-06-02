@@ -44,7 +44,7 @@ API_RETRY_BASE_DELAY: float = 2.0  # seconds; doubles on each retry
 # ---------------------------------------------------------------------------
 # Step 1 — Generation (Groq)
 # ---------------------------------------------------------------------------
-DEFAULT_MODEL: str = "llama-3.3-70b-versatile"  # Groq model slug
+DEFAULT_MODEL: str = "llama-3.1-8b-instant"  # Groq model slug
 DEFAULT_ITEMS_PER_CATEGORY: int = 12  # 60 total; buffer for Step 2 filtering
 
 # ---------------------------------------------------------------------------
@@ -60,3 +60,12 @@ DEFAULT_JUDGE_TEMPERATURE: float = 0.0  # fully deterministic
 DEFAULT_JUDGE_SCHEMA_RETRIES: int = 3  # Instructor-level retries for schema validation
 DEFAULT_JUDGE_VARIANT: str = "baseline_v0"  # prompt file: prompts/judge/{variant}.md
 OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+
+# ---------------------------------------------------------------------------
+# Step 5 — Analysis & Visualization
+# ---------------------------------------------------------------------------
+AGREEMENT_THRESHOLD: float = 0.80  # 80% — Phase A calibration trigger
+CHART_DPI: int = 150  # PNG resolution
+CHART_FIGSIZE: tuple[int, int] = (12, 6)  # default figure size (overridable per chart)
+CHART_HEATMAP_CMAP: str = "RdYlGn"  # sequential colormap for pass rates
+VISUALIZATIONS_DIR: Path = PROJECT_ROOT / "visualizations"
