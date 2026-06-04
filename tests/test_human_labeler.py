@@ -401,6 +401,54 @@ class TestStratifiedSample:
 
 
 # ---------------------------------------------------------------------------
+# TestSampleDenominator — regression for --sample N showing wrong total
+# ---------------------------------------------------------------------------
+
+
+class TestSampleDenominator:
+    """The item header denominator must reflect sampled count, not all traces.
+
+    Bug: ``total_items = len(traces)`` used all 86 passing traces even when
+    ``--sample 20`` reduced ``to_label`` to 20.  The fix computes
+    ``total_items = items_skipped_resume + len(to_label)``.
+    """
+
+    def test_denominator_matches_sample_size(self) -> None:
+        """With 10 traces, 3 already labeled, --sample 4 → denominator is 7."""
+        all_traces = [_make_trace(f"t{i}") for i in range(10)]
+        already_labeled = [_make_label(f"t{i}") for i in range(3)]
+        labeled_ids = {lbl.trace_id for lbl in already_labeled}
+        unlabeled = [t for t in all_traces if t.trace_id not in labeled_ids]
+
+        rng = random.Random(42)
+        to_label = stratified_sample(unlabeled, n=4, rng=rng)
+        items_skipped_resume = len(already_labeled)
+
+        # This is the line that was buggy (used len(all_traces) = 10)
+        total_items = items_skipped_resume + len(to_label)
+
+        assert total_items == 7  # 3 resumed + 4 sampled, NOT 10
+        header = _strip_ansi(
+            format_item_header(
+                item_num=items_skipped_resume + 1,
+                total=total_items,
+                category="plumbing_repair",
+                trace_id="t3",
+            )
+        )
+        assert "4/7" in header
+
+    def test_denominator_without_sample(self) -> None:
+        """Without --sample, denominator equals total passing traces."""
+        all_traces = [_make_trace(f"t{i}") for i in range(10)]
+        to_label = stratified_sample(all_traces, n=None, rng=random.Random(0))
+        items_skipped_resume = 0
+
+        total_items = items_skipped_resume + len(to_label)
+        assert total_items == 10
+
+
+# ---------------------------------------------------------------------------
 # TestAppendLabel
 # ---------------------------------------------------------------------------
 

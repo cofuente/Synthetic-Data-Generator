@@ -105,7 +105,8 @@ prompts/                Prompt templates (markdown with YAML frontmatter)
   category_context/     One file per repair category (5 total)
 
 scripts/                Standalone utility scripts
-  patch_variant.py      Utility: to rename a run's variant in filenames + JSONL records for the occasional misfire
+  inspect_generated.py  Pretty-print the most recent Step 1 JSONL (question, counts, answer length per item)
+  patch_variant.py      Use to rename a run's variant in filenames + JSONL records for the occasional misfire
 tests/                  pytest test suite mirroring sdg/ structure
 data/                   Pipeline output (`generated/` and `raw/` gitignored; `labels/` and `benchmark_cache/` tracked)
 logs/                   Per-step JSONL logs + iteration logs (gitignored)

@@ -924,7 +924,7 @@ def main() -> None:
         print("Nothing to label. Exiting.")
         return
 
-    total_items = len(traces)
+    total_items = items_skipped_resume + len(to_label)
 
     # Session timing — start when first item is displayed
     session_start: datetime | None = None
